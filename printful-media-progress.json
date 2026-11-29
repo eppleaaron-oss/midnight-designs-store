@@ -74758,13 +74758,13 @@
     }
   },
   "errors": {},
-  "updatedAt": "2026-11-29T07:52:13.218Z",
+  "updatedAt": "2026-11-29T07:56:38.866Z",
   "catalogAudit": {
     "supplierProducts": 205,
     "eligible": 0,
     "importedPreviews": 0,
     "held": [],
-    "checkedAt": "2026-11-28T08:20:07.615Z"
+    "checkedAt": "2026-11-29T07:52:32.694Z"
   },
   "retryAt": "2026-10-21T15:04:59.106Z"
 }
