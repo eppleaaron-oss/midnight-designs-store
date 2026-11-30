@@ -1,0 +1,29 @@
+name: Keep backend awake
+# The Render free plan puts the backend to sleep after 15 idle minutes, and
+# waking it takes several minutes, during which checkout looks unavailable.
+# A light health ping every few minutes keeps it awake at no cost (Actions are
+# free for public repositories; one always-on free service fits Render's
+# monthly free hours). GitHub can delay scheduled runs, so the interval is
+# shorter than the sleep timer.
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: keep-backend-awake
+  cancel-in-progress: false
+jobs:
+  ping:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Ping backend health
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 https://midnight-designs-backend.onrender.com/health || true)
+            echo "attempt $attempt: HTTP $code"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          echo "::warning::Backend did not answer /health with 200 after waking attempts."
