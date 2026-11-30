@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac,scryptSync} from 'node:crypto';
 import {createService} from './server.mjs';
-import {verifySignature,stripeKeyMatchesMode,paymentEnvironment} from './payments.mjs';
+import {verifySignature,stripeKeyMatchesMode,paymentEnvironment,unchangedSincePublished} from './payments.mjs';
 test('Payment integrity: server prices, shipping, capabilities, signed verification and owner isolation',async()=>{
  const origin='http://localhost:3000',secret='whsec_test',salt='ab'.repeat(16),passwordHash=salt+':'+scryptSync('owner-test',salt,64).toString('hex');
  const product={id:'shirt',name:'Moon',variants:[{id:123,price:25,currency:'USD',catalogVariantId:401,size:'M',color:'Black',availability:'active'}]};let session,requests=[],shippingFailure=false;
@@ -44,4 +44,22 @@ test('Restricted Stripe keys preserve strict test/live isolation',()=>{
 test('Live webhook uses the staged live endpoint secret without replacing sandbox signing',()=>{
  const env={STRIPE_SECRET_KEY:'rk_live_fixture',STRIPE_WEBHOOK_SECRET:'whsec_sandbox',STRIPE_LIVE_WEBHOOK_SECRET:'whsec_live'};
  assert.equal(paymentEnvironment(env).webhook,'whsec_sandbox');assert.equal(paymentEnvironment({...env,PAYMENTS_LIVE:'true'}).webhook,'whsec_live');assert.equal(paymentEnvironment({...env,PAYMENTS_LIVE:'true',STRIPE_LIVE_WEBHOOK_SECRET:''}).webhook,'whsec_sandbox');
+});
+
+test('Studio listings stay purchasable only while Printful artwork is unchanged since publication',()=>{
+ const published=Date.parse('2026-10-28T15:17:24Z'),item={catalogVariantId:401,artworkPublishedAt:published};
+ const file=(id,type,created)=>({id,type,status:'ok',created:Math.floor(created/1000)});
+ const before=[file(11,'front',published-3600e3),file(12,'back',published-3600e3)],current={variant_id:401,files:before};
+ assert.equal(unchangedSincePublished(item,current,before,before),true);
+ // Artwork replaced after the owner published this revision.
+ const replaced=[file(13,'front',published+60e3),before[1]];
+ assert.equal(unchangedSincePublished(item,{variant_id:401,files:replaced},replaced,replaced),false);
+ // The two Printful endpoints disagree about which files are attached.
+ assert.equal(unchangedSincePublished(item,current,before,[before[0]]),false);
+ // Wrong supplier variant, missing publish time or missing file timestamps.
+ assert.equal(unchangedSincePublished(item,{variant_id:999},before,before),false);
+ assert.equal(unchangedSincePublished({...item,artworkPublishedAt:null},current,before,before),false);
+ const undated=before.map(({created,...f})=>f);
+ assert.equal(unchangedSincePublished(item,current,undated,undated),false);
+ assert.equal(unchangedSincePublished(item,current,[],[]),false);
 });
